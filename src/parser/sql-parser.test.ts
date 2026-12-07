@@ -515,5 +515,16 @@ ALTER TABLE "users" DROP COLUMN "name";`;
       expect(results).toHaveLength(1);
       expect(results[0]).toMatchObject({ type: "alterTable", action: "dropColumn", line: 2 });
     });
+
+    it("treats $ inside an unquoted identifier as part of the identifier", () => {
+      const sql = `CREATE TABLE "a" (price$usd$ int);
+ALTER TABLE "users" DROP COLUMN "name";
+DELETE FROM "x";`;
+      const results = parseSql(sql);
+      expect(results).toContainEqual(
+        expect.objectContaining({ type: "alterTable", action: "dropColumn", line: 2 }),
+      );
+      expect(results).toContainEqual(expect.objectContaining({ type: "deleteStatement", line: 3 }));
+    });
   });
 });

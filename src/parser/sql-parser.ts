@@ -527,6 +527,9 @@ function parseWithRegexFallback(sql: string, line: number): ParsedStatement | nu
 // at a given offset without slicing the rest of the file.
 const DOLLAR_TAG_PATTERN = /\$(?:[A-Za-z_]\w*)?\$/y;
 
+// Characters that can continue an unquoted identifier (Postgres' ident_cont).
+const IDENTIFIER_CHARACTER_PATTERN = /[\w$\u0080-￿]/;
+
 interface SplitStatement {
   text: string;
   offset: number;
@@ -553,7 +556,13 @@ function splitIntoStatements(sql: string): SplitStatement[] {
     // Skip dollar-quoted bodies ($$ ... $$ / $tag$ ... $tag$). Semicolons inside a
     // plpgsql body are not statement boundaries, and handing pgsql-ast-parser a body
     // cut off mid-expression is exponentially slow — a handful of `||` terms hangs it.
-    if (!insideString && character === "$") {
+    // A `$` right after an identifier character is part of that identifier
+    // (`price$usd$`), not a quote opener — the same rule Postgres' lexer uses.
+    if (
+      !insideString &&
+      character === "$" &&
+      !(position > 0 && IDENTIFIER_CHARACTER_PATTERN.test(sql[position - 1]))
+    ) {
       DOLLAR_TAG_PATTERN.lastIndex = position;
       const tagMatch = DOLLAR_TAG_PATTERN.exec(sql);
       if (tagMatch) {
